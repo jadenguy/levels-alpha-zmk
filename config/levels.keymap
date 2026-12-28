@@ -79,42 +79,36 @@
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 0>;
-            label = "BT_PROFILE1";
         };
 
         bt_profile2: bt_profile2 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 1>;
-            label = "BT_PROFILE2";
         };
 
         bt_profile3: bt_profile3 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 2>;
-            label = "BT_PROFILE3";
         };
 
         bt_profile4: bt_profile4 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 3>;
-            label = "BT_PROFILE4";
         };
 
         bt_profile5: bt_profile5 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 4>;
-            label = "BT_PROFILE5";
         };
     };
 
     behaviors {
         hml: hml {
             compatible = "zmk,behavior-hold-tap";
-            label = "HML";
             bindings = <&kp>, <&kp>;
 
             #binding-cells = <2>;
@@ -128,7 +122,6 @@
 
         hmr: hmr {
             compatible = "zmk,behavior-hold-tap";
-            label = "HMR";
             bindings = <&kp>, <&kp>;
 
             #binding-cells = <2>;
@@ -164,7 +157,7 @@
                                     &none      &none           &none    &kp BACKSPACE   &kp ENTER       &kp DELETE
             >;
 
-            label = "Navi";
+            display-name = "Navi";
         };
 
         mouse {
@@ -187,7 +180,7 @@
                             &none      &none      &none    &kp C_AC_STOP   &kp C_PLAY         &none
             >;
 
-            label = "Media";
+            display-name = "Media";
         };
 
         num {
@@ -232,7 +225,7 @@
                                         &none      &none  &none    &none           &kp N0   &kp DOT
             >;
 
-            label = "NumPad";
+            display-name = "NumPad";
         };
 
         bt {
@@ -244,7 +237,7 @@
                                       &none  &none  &none          &none        &none  &none
             >;
 
-            label = "Bluetooth";
+            display-name = "Bluetooth";
         };
     };
 };

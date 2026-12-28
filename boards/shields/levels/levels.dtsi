@@ -122,11 +122,13 @@
     compatible = "zmk,input-listener";
     status = "disabled";
     device = <&trackball_split2>;
-    input-processors = <&zip_xy_scaler 1 4>, <&zip_scroll_scaler 1 8>, <&zip_xy_to_scroll_mapper>;
-  
+    input-processors = <&zip_xy_scaler 1 10>, <&zip_xy_to_scroll_mapper>;
+
+    // Runs before the processors above, while events are still X/Y movement, so
+    // it needs the XY scaler. Combined with the base 1/10 this gives 1/40.
     slowScroll {
       layers = <2>;
-      input-processors = <&zip_scroll_scaler 1 16>;
+      input-processors = <&zip_xy_scaler 1 4>;
       process-next;
     };
   };
