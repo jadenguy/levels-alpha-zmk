@@ -25,6 +25,14 @@
     ;
 };
 
+// The native PMW3610 driver probes the sensor once at boot, so give the
+// switched VCC rail time to settle before input drivers initialize.
+/ {
+  EXT_POWER {
+    init-delay-ms = <1000>;
+  };
+};
+
 &pinctrl {
   spi0_default: spi0_default {
     group1 {
@@ -57,17 +65,17 @@
 
   trackball: trackball@0 {
     status = "okay";
-    compatible = "pixart,pmw3610-alt";
+    compatible = "pixart,pmw3610";
     reg = <0>;
     spi-max-frequency = <2000000>;
-    irq-gpios = <&gpio0 24 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-    cpi = <2400>;
-    swap-xy;
+    motion-gpios = <&gpio0 24 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+    res-cpi = <2400>;
+    smart-mode;
     invert-x;
     invert-y;
-    evt-type = <INPUT_EV_REL>;
-    x-input-code = <INPUT_REL_X>;
-    y-input-code = <INPUT_REL_Y>;
+    // The sensor is mounted rotated, so its axes are swapped here.
+    zephyr,axis-x = <INPUT_REL_Y>;
+    zephyr,axis-y = <INPUT_REL_X>;
   };
 };
 
