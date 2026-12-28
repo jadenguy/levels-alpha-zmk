@@ -69,9 +69,8 @@
     smart-mode;
     invert-x;
     invert-y;
-    // The sensor is mounted rotated, so its axes are swapped here.
-    zephyr,axis-x = <INPUT_REL_Y>;
-    zephyr,axis-y = <INPUT_REL_X>;
+    zephyr,axis-x = <INPUT_REL_X>;
+    zephyr,axis-y = <INPUT_REL_Y>;
   };
 };
 
