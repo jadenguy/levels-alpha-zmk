@@ -12,5 +12,8 @@ manifest:
     - name: zmk-dongle-screen
       remote: jadenguy
       revision: fix-mod-status-isr # upgrade-4.1 plus modifier widget crash fix
+    - name: zmk-scroll-snap
+      remote: jadenguy
+      revision: main
   self:
     path: config
