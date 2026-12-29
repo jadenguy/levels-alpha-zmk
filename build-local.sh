@@ -9,7 +9,9 @@
 #   ./build-local.sh --update     fetch the latest ZMK and modules, then build
 #
 # The first run installs everything into ~/zmk-workspace (set ZMK_WORKSPACE to
-# use another folder). Firmware ends up in ~/zmk-workspace/firmware.
+# use another folder). Firmware ends up in ~/zmk-workspace/firmware, along with a
+# commit_info.txt describing the most recent build. Every run also saves its files
+# as a new zip in ~/zmk-workspace/firmware/archive, so you can go back to it later.
 
 
 
@@ -155,7 +157,27 @@ for t in matrix["include"]:
 PY
 )
 
+# Read the commit details before building, in case the repo changes meanwhile
+repo_git() { git -C "$REPO" "$@"; }
+sha=$(repo_git rev-parse HEAD)
+changes=$(repo_git status --short)
+origin=$(repo_git remote get-url origin 2>/dev/null || echo unknown)
+commit_info=$(
+  echo "ZMK Firmware Build Information"
+  echo "============================="
+  echo "Commit SHA: $sha"
+  echo "Short SHA: ${sha:0:7}"
+  echo "Branch: $(repo_git rev-parse --abbrev-ref HEAD)"
+  repo_git log -1 --pretty=format:'Commit Message: %s%nCommit Author: %an <%ae>%nCommit Date: %ci%n'
+  echo "Build Date: $(date -u)"
+  echo "Repository: $(sed -E 's#^.*github\.com[:/]##; s#\.git$##' <<<"$origin")"
+  echo "Workflow Run: local build"
+)
+rm -f firmware/commit_info.txt # don't leave an outdated one if a build fails
+
 built=()
+names=""
+studio=""
 while IFS='|' read -r board shield snippet cmake_args artifact; do
   # "levels_dongle dongle_screen" on xiao_ble//zmk -> levels_dongle-dongle_screen-xiao_ble
   name=${artifact:-${shield// /-}-${board%%[@/]*}}
@@ -179,8 +201,36 @@ while IFS='|' read -r board shield snippet cmake_args artifact; do
     $cmake_args </dev/null
   cp "build/$name/zephyr/zmk.uf2" "firmware/$name.uf2"
   built+=("$WS/firmware/$name.uf2")
+  names+="${names:+, }$name"
+  if [[ $cmake_args == *CONFIG_ZMK_STUDIO=y* ]]; then
+    studio+="${studio:+, }$name"
+  fi
 done <<<"$targets"
 
 [ ${#built[@]} -gt 0 ] || die "no target in build.yaml matches: ${filters[*]}"
+
+# 6. Commit info, like the one in the GitHub Actions firmware package
+{
+  echo "$commit_info"
+  echo
+  echo "Boards built: $names"
+  echo "Studio enabled on: ${studio:-none}"
+  echo
+  if [ -n "$changes" ]; then
+    echo "This firmware was built from commit $sha plus uncommitted changes:"
+    echo "$changes"
+  else
+    echo "This firmware was built from commit $sha"
+  fi
+} >firmware/commit_info.txt
+
+# 7. Keep a copy of this run's files, named by build time and commit, for example
+#    levels-20261228-155936-da4e43d.zip ("-modified" means uncommitted changes)
+zip_file=$WS/firmware/archive/levels-$(date +%Y%m%d-%H%M%S)-${sha:0:7}${changes:+-modified}.zip
+mkdir -p "$WS/firmware/archive"
+zip -qj "$zip_file" "${built[@]}" firmware/commit_info.txt
+
 step "Done"
-printf '%s\n' "${built[@]}"
+cat firmware/commit_info.txt
+echo
+printf '%s\n' "${built[@]}" "$WS/firmware/commit_info.txt" "$zip_file"
