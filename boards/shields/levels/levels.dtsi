@@ -124,8 +124,8 @@
     status = "disabled";
     device = <&trackball_split2>;
     // Snap to straight or diagonal scrolling. Must come before the scaler. Modes:
-    // SNAP_DROP, SNAP_DIAGONAL, SNAP_ROTATE (see the zmk-scroll-snap module).
-    input-processors = <&zip_scroll_snap SNAP_ROTATE>, <&zip_xy_scaler 1 10>, <&zip_xy_to_scroll_mapper>;
+    // SNAP_DROP, SNAP_DIAGONAL, SNAP_ROTATE, SNAP_CARDINAL (see the zmk-scroll-snap module).
+    input-processors = <&zip_scroll_snap SNAP_CARDINAL>, <&zip_xy_scaler 1 10>, <&zip_xy_to_scroll_mapper>;
 
     // Runs before the processors above, while events are still X/Y movement, so
     // it needs the XY scaler. Combined with the base 1/10 this gives 1/40.
