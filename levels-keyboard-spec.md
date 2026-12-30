@@ -161,8 +161,8 @@ Layer overrides (`slowMouse` and `slowScroll`) run before the base `input-proces
 
 ### Settings that are easy to get wrong
 
-- **Sensor power-up delay.** The PMW3610 driver probes the sensor only once, at boot. `EXT_POWER` has `init-delay-ms = <1000>` so that the switched rail settles first. Without it, a trackball may not be detected.
-- **Sensor driver.** This uses Zephyr's built-in `pixart,pmw3610` driver. Do not add a third-party PMW3610 module. Property names differ between drivers.
+- **Sensor power-up delay.** The PMW3610 driver initializes the sensor only once, at boot. `CONFIG_PMW3610_ALT_INIT_POWER_UP_EXTRA_DELAY_MS=1000` lets the switched power rail settle first. Without it, a trackball may not be detected.
+- **Sensor driver.** This uses the badjeff `zmk-pmw3610-driver` module, with `compatible = "pixart,pmw3610-alt"`. Zephyr's built-in `pixart,pmw3610` driver uses different property names, so do not mix the two.
 - **Split event queue.** Keys and both trackballs share one queue on the dongle, and events are dropped when it is full. It is raised from 5 to 32.
 - **Sleep.** The halves sleep after 15 minutes idle, ZMK's default timeout. The dongle never sleeps.
 - **Screen modifier widget.** It is disabled because the pinned module updates the display from interrupt context, which can crash the dongle. To use it, change `mod_status.c` so its timer callback submits a work item to `zmk_display_work_q()` and the label is updated from there, then set `CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=y`.
@@ -243,11 +243,16 @@ manifest:
       url-base: https://github.com/zmkfirmware
     - name: janpfischer
       url-base: https://github.com/janpfischer
+    - name: badjeff
+      url-base: https://github.com/badjeff
   projects:
     - name: zmk
       remote: zmkfirmware
       revision: 603bc3c75759ae59ead26d7e772f91157833a2e8 # main, 2026-12-06
       import: app/west.yml
+    - name: zmk-pmw3610-driver
+      remote: badjeff
+      revision: 44b4a76b74d293a93cec4ccb7e04cb8d29c10f93 # main, 2026-04-16
     - name: zmk-dongle-screen
       remote: janpfischer
       revision: a8cec2626b8ea94e9a047eac1e53792980369c93 # branch upgrade-4.1
@@ -269,6 +274,9 @@ CONFIG_USB_DEVICE_PID=0xA240
 CONFIG_SPI=y
 CONFIG_INPUT=y
 CONFIG_ZMK_POINTING=y
+CONFIG_PMW3610_ALT=y
+CONFIG_PMW3610_ALT_REPORT_INTERVAL_MIN=10
+CONFIG_PMW3610_ALT_INIT_POWER_UP_EXTRA_DELAY_MS=1000
 CONFIG_ZMK_SLEEP=y
 ~~~~
 
@@ -278,6 +286,9 @@ CONFIG_ZMK_SLEEP=y
 CONFIG_SPI=y
 CONFIG_INPUT=y
 CONFIG_ZMK_POINTING=y
+CONFIG_PMW3610_ALT=y
+CONFIG_PMW3610_ALT_REPORT_INTERVAL_MIN=10
+CONFIG_PMW3610_ALT_INIT_POWER_UP_EXTRA_DELAY_MS=1000
 CONFIG_ZMK_SLEEP=y
 ~~~~
 
@@ -507,14 +518,6 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
     ;
 };
 
-// The native PMW3610 driver probes the sensor once at boot, so give the
-// switched VCC rail time to settle before input drivers initialize.
-/ {
-  EXT_POWER {
-    init-delay-ms = <1000>;
-  };
-};
-
 &pinctrl {
   spi0_default: spi0_default {
     group1 {
@@ -547,16 +550,17 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
 
   trackball2: trackball2@0 {
     status = "okay";
-    compatible = "pixart,pmw3610";
+    compatible = "pixart,pmw3610-alt";
     reg = <0>;
     spi-max-frequency = <2000000>;
-    motion-gpios = <&gpio0 24 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-    res-cpi = <600>;
-    smart-mode;
+    irq-gpios = <&gpio0 24 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+    cpi = <600>;
+    swap-xy;
     invert-x;
     invert-y;
-    zephyr,axis-x = <INPUT_REL_X>;
-    zephyr,axis-y = <INPUT_REL_Y>;
+    evt-type = <INPUT_EV_REL>;
+    x-input-code = <INPUT_REL_X>;
+    y-input-code = <INPUT_REL_Y>;
   };
 };
 
@@ -599,14 +603,6 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
     ;
 };
 
-// The native PMW3610 driver probes the sensor once at boot, so give the
-// switched VCC rail time to settle before input drivers initialize.
-/ {
-  EXT_POWER {
-    init-delay-ms = <1000>;
-  };
-};
-
 &pinctrl {
   spi0_default: spi0_default {
     group1 {
@@ -639,16 +635,17 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
 
   trackball: trackball@0 {
     status = "okay";
-    compatible = "pixart,pmw3610";
+    compatible = "pixart,pmw3610-alt";
     reg = <0>;
     spi-max-frequency = <2000000>;
-    motion-gpios = <&gpio0 24 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-    res-cpi = <2400>;
-    smart-mode;
+    irq-gpios = <&gpio0 24 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+    cpi = <2400>;
+    swap-xy;
     invert-x;
     invert-y;
-    zephyr,axis-x = <INPUT_REL_X>;
-    zephyr,axis-y = <INPUT_REL_Y>;
+    evt-type = <INPUT_EV_REL>;
+    x-input-code = <INPUT_REL_X>;
+    y-input-code = <INPUT_REL_Y>;
   };
 };
 
@@ -984,7 +981,7 @@ If a half does not connect, or you are replacing a device in an existing set, fl
    - No keys on one half: check the diode direction, then the pairing.
 2. The right ball moves the pointer and the left ball scrolls.
    - A ball does nothing: check SDIO, NCS and MOTION, then the module's supply voltage.
-   - Movement is reversed or rotated: the sensor is mounted differently from the original. Adjust `invert-x`, `invert-y`, or swap `zephyr,axis-x` and `zephyr,axis-y` in that half's overlay.
+   - Movement is reversed or rotated: the sensor is mounted differently from the original. Adjust `invert-x`, `invert-y` or `swap-xy` in that half's overlay.
 3. The dongle's screen shows the active layer and the battery level of the halves.
 4. Combo 0 + 12 selects USB output, and 0 + 1 selects Bluetooth profile 1.
 
