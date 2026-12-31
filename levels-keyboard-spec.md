@@ -132,7 +132,8 @@ The physical layout in the firmware is a plain grid, which only affects how ZMK 
 | 6 | Function keys | Hold Delete |
 | 7 | Numpad | Hold position 36 or 47, or toggle with a combo |
 | 8 | Bluetooth and output | Hold position 12, 24 or 35 |
-| 9 | Game (QWERTY, no hold-taps) | Toggle with a combo |
+| 9 | Game+ (QWERTY left half, no hold-taps, with arrows, mouse buttons and volume on the right) | Toggle with a combo |
+| 10 | Game (Game+ with a full QWERTY right half) | From Game+, toggle with a combo |
 
 The home row holds GUI, Alt, Ctrl and Shift from the outer finger inwards, mirrored on the right. The `hml` and `hmr` behaviours mostly require a key on the opposite half before a hold counts, which prevents accidental modifiers.
 
@@ -147,10 +148,11 @@ The home row holds GUI, Alt, Ctrl and Shift from the outer finger inwards, mirro
 | 18 + 19 | Left click |
 | 19 + 20 | Right click |
 | 24 + 36, or 35 + 47 | Toggle the numpad layer |
-| 23 + 35 | Toggle the game layer |
+| 23 + 35 | Toggle Game+, or return to base from Game |
+| 11 + 23 | Toggle between Game+ and Game (only from those layers) |
 | 41 + 42 | Put the dongle into its bootloader |
 
-Combos that use left-hand keys are disabled on the game layer, so they cannot delay those keys or fire by accident. When adding a layer, add its number to their `layers` lists if you want these combos there.
+Combos that use left-hand keys are disabled on the game layers, so they cannot delay those keys or fire by accident. The right click combo is also disabled on Game+, where it would delay the up arrow. When adding a layer, add its number to their `layers` lists if you want these combos there.
 
 ### Trackballs
 
@@ -722,6 +724,19 @@ CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
         Game {
             bindings = <&tog 9>;
             key-positions = <23 35>;
+            layers = <0 1 2 3 4 5 6 7 8 9>;
+        };
+
+        GameFull {
+            bindings = <&tog 10>;
+            key-positions = <11 23>;
+            layers = <9 10>;
+        };
+
+        GameFullExit {
+            bindings = <&to 0>;
+            key-positions = <23 35>;
+            layers = <10>;
         };
 
         BTClearAll {
@@ -773,6 +788,7 @@ CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
         RClick {
             bindings = <&mkp RCLK>;
             key-positions = <19 20>;
+            layers = <0 1 2 3 4 5 6 7 8 10>;
         };
 
         ResetDongle {
@@ -954,14 +970,25 @@ CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
             display-name = "Bluetooth";
         };
 
+        game_arrows {
+            display-name = "Game+";
+            bindings = <
+&none      &kp N1  &kp N2  &kp N3   &kp N4     &kp N5      &mkp MB4  &mkp LCLK       &mkp MCLK       &mkp RCLK  &mkp MB5  &kp C_VOLUME_UP
+&kp TAB    &kp Q   &kp W   &kp E    &kp R      &kp T       &none     &none           &kp UP_ARROW    &none      &none     &kp C_VOL_DN
+&kp LSHFT  &kp A   &kp S   &kp D    &kp F      &kp G       &none     &kp LEFT_ARROW  &kp DOWN_ARROW  &kp RIGHT  &none     &none
+&kp LCTRL  &kp Z   &kp X   &kp C    &kp V      &kp B       &none     &none           &none           &none      &none     &none
+                           &kp ESC  &kp SPACE  &kp LALT    &kp BSPC  &kp RET         &kp DEL
+            >;
+        };
+
         game {
             display-name = "Game";
             bindings = <
-&none  &kp N1     &kp N2  &kp N3   &kp N4     &kp N5      &kp N6    &kp N7   &kp N8     &kp N9   &kp N0    &trans
-&kp T  &kp TAB    &kp Q   &kp W    &kp E      &kp R       &kp Y     &kp U    &kp I      &kp O    &kp P     &trans
-&kp G  &kp LSHFT  &kp A   &kp S    &kp D      &kp F       &kp H     &kp J    &kp K      &kp L    &kp SEMI  &kp SQT
-&kp B  &kp LCTRL  &kp Z   &kp X    &kp C      &kp V       &kp N     &kp M    &kp COMMA  &kp DOT  &kp FSLH  &none
-                          &kp ESC  &kp SPACE  &kp LALT    &kp BSPC  &kp RET  &kp DEL
+&trans  &trans  &trans  &trans  &trans  &trans    &kp N6  &kp N7  &kp N8     &kp N9   &kp N0    &trans
+&trans  &trans  &trans  &trans  &trans  &trans    &kp Y   &kp U   &kp I      &kp O    &kp P     &trans
+&trans  &trans  &trans  &trans  &trans  &trans    &kp H   &kp J   &kp K      &kp L    &kp SEMI  &kp SQT
+&trans  &trans  &trans  &trans  &trans  &trans    &kp N   &kp M   &kp COMMA  &kp DOT  &kp FSLH  &none
+                        &trans  &trans  &trans    &trans  &trans  &trans
             >;
         };
     };
