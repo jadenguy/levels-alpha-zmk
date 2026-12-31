@@ -16,7 +16,7 @@ manifest:
       revision: main
     - name: zmk-dongle-screen
       remote: jadenguy
-      revision: fix-mod-status-isr # upgrade-4.1 plus modifier widget crash fix
+      revision: caps-word-icon # upgrade-4.1 plus modifier widget crash fix and caps word icon
     - name: zmk-scroll-snap
       remote: jadenguy
       revision: main

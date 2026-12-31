@@ -171,7 +171,7 @@ Scroll snapping comes from the `zmk-scroll-snap` module. `zip_scroll_snap` must 
 - **Sensor driver.** This uses the badjeff `zmk-pmw3610-driver` module, with `compatible = "pixart,pmw3610-alt"`. Zephyr's built-in `pixart,pmw3610` driver uses different property names, so do not mix the two.
 - **Split event queue.** Keys and both trackballs share one queue on the dongle, and events are dropped when it is full. It is raised from 5 to 32.
 - **Sleep.** The halves sleep after 15 minutes idle, ZMK's default timeout. The dongle never sleeps.
-- **Screen modifier widget.** The upstream `zmk-dongle-screen` module updates this widget from interrupt context, which can crash the dongle. `config/west.yml` uses a fork that fixes this. If you switch to a version without the fix, set `CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n` in `levels_dongle.conf`.
+- **Screen modifier widget.** The upstream `zmk-dongle-screen` module updates this widget from interrupt context, which can crash the dongle. `config/west.yml` uses a fork that fixes this and also shows a Caps Lock icon while caps word is on. The icon reads private ZMK state, so check it after updating ZMK. If you switch to a version without the fix, set `CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n` in `levels_dongle.conf`.
 - **Memory.** The dongle with display uses about 88% of its RAM, or 95% with ZMK Studio. Check the build's memory report before adding features.
 
 ## 6. Firmware files
@@ -261,7 +261,7 @@ manifest:
       revision: 44b4a76b74d293a93cec4ccb7e04cb8d29c10f93 # main, 2026-04-16
     - name: zmk-dongle-screen
       remote: jadenguy
-      revision: c1be0058074169b2dd130b8468268c873102a985 # branch fix-mod-status-isr, 2026-12-28
+      revision: 302f35a3dfdd85653e334b611941f9075e661cfa # branch caps-word-icon, 2026-12-31
     - name: zmk-scroll-snap
       remote: jadenguy
       revision: 8047ce6a658b57b63188ee47d4afd3161b81a598 # main, 2026-12-28
