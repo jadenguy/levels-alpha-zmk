@@ -11,6 +11,7 @@
         LNumPad {
             bindings = <&tog 7>;
             key-positions = <36 24>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         RNumPad {
@@ -18,34 +19,45 @@
             key-positions = <47 35>;
         };
 
+        Game {
+            bindings = <&tog 9>;
+            key-positions = <23 35>;
+        };
+
         BTClearAll {
             bindings = <&bt BT_CLR_ALL>;
             key-positions = <0 36>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT1 {
             bindings = <&bt_profile1>;
             key-positions = <0 1>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT2 {
             bindings = <&bt_profile2>;
             key-positions = <0 2>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT3 {
             bindings = <&bt_profile3>;
             key-positions = <0 3>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT4 {
             bindings = <&bt_profile4>;
             key-positions = <0 4>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT5 {
             bindings = <&bt_profile5>;
             key-positions = <0 5>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         Studio {
@@ -66,11 +78,13 @@
         ResetDongle {
             bindings = <&bootloader>;
             key-positions = <41 42>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         UsbOut {
             bindings = <&out OUT_USB>;
             key-positions = <0 12>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
     };
 
@@ -238,6 +252,17 @@
             >;
 
             display-name = "Bluetooth";
+        };
+
+        game {
+            display-name = "Game";
+            bindings = <
+&none  &kp N1     &kp N2  &kp N3   &kp N4     &kp N5      &kp N6    &kp N7   &kp N8     &kp N9   &kp N0    &trans
+&kp T  &kp TAB    &kp Q   &kp W    &kp E      &kp R       &kp Y     &kp U    &kp I      &kp O    &kp P     &trans
+&kp G  &kp LSHFT  &kp A   &kp S    &kp D      &kp F       &kp H     &kp J    &kp K      &kp L    &kp SEMI  &kp SQT
+&kp B  &kp LCTRL  &kp Z   &kp X    &kp C      &kp V       &kp N     &kp M    &kp COMMA  &kp DOT  &kp FSLH  &none
+                          &kp ESC  &kp SPACE  &kp LALT    &kp BSPC  &kp RET  &kp DEL
+            >;
         };
     };
 };

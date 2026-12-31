@@ -132,6 +132,7 @@ The physical layout in the firmware is a plain grid, which only affects how ZMK 
 | 6 | Function keys | Hold Delete |
 | 7 | Numpad | Hold position 36 or 47, or toggle with a combo |
 | 8 | Bluetooth and output | Hold position 12, 24 or 35 |
+| 9 | Game (QWERTY, no hold-taps) | Toggle with a combo |
 
 The home row holds GUI, Alt, Ctrl and Shift from the outer finger inwards, mirrored on the right. The `hml` and `hmr` behaviours mostly require a key on the opposite half before a hold counts, which prevents accidental modifiers.
 
@@ -146,7 +147,10 @@ The home row holds GUI, Alt, Ctrl and Shift from the outer finger inwards, mirro
 | 18 + 19 | Left click |
 | 19 + 20 | Right click |
 | 24 + 36, or 35 + 47 | Toggle the numpad layer |
+| 23 + 35 | Toggle the game layer |
 | 41 + 42 | Put the dongle into its bootloader |
+
+Combos that use left-hand keys are disabled on the game layer, so they cannot delay those keys or fire by accident. When adding a layer, add its number to their `layers` lists if you want these combos there.
 
 ### Trackballs
 
@@ -707,6 +711,7 @@ CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
         LNumPad {
             bindings = <&tog 7>;
             key-positions = <36 24>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         RNumPad {
@@ -714,34 +719,45 @@ CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
             key-positions = <47 35>;
         };
 
+        Game {
+            bindings = <&tog 9>;
+            key-positions = <23 35>;
+        };
+
         BTClearAll {
             bindings = <&bt BT_CLR_ALL>;
             key-positions = <0 36>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT1 {
             bindings = <&bt_profile1>;
             key-positions = <0 1>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT2 {
             bindings = <&bt_profile2>;
             key-positions = <0 2>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT3 {
             bindings = <&bt_profile3>;
             key-positions = <0 3>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT4 {
             bindings = <&bt_profile4>;
             key-positions = <0 4>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         BT5 {
             bindings = <&bt_profile5>;
             key-positions = <0 5>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         Studio {
@@ -762,11 +778,13 @@ CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
         ResetDongle {
             bindings = <&bootloader>;
             key-positions = <41 42>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
 
         UsbOut {
             bindings = <&out OUT_USB>;
             key-positions = <0 12>;
+            layers = <0 1 2 3 4 5 6 7 8>;
         };
     };
 
@@ -934,6 +952,17 @@ CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
             >;
 
             display-name = "Bluetooth";
+        };
+
+        game {
+            display-name = "Game";
+            bindings = <
+&none  &kp N1     &kp N2  &kp N3   &kp N4     &kp N5      &kp N6    &kp N7   &kp N8     &kp N9   &kp N0    &trans
+&kp T  &kp TAB    &kp Q   &kp W    &kp E      &kp R       &kp Y     &kp U    &kp I      &kp O    &kp P     &trans
+&kp G  &kp LSHFT  &kp A   &kp S    &kp D      &kp F       &kp H     &kp J    &kp K      &kp L    &kp SEMI  &kp SQT
+&kp B  &kp LCTRL  &kp Z   &kp X    &kp C      &kp V       &kp N     &kp M    &kp COMMA  &kp DOT  &kp FSLH  &none
+                          &kp ESC  &kp SPACE  &kp LALT    &kp BSPC  &kp RET  &kp DEL
+            >;
         };
     };
 };
