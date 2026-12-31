@@ -4,11 +4,67 @@
 # (the "include" list in build.yaml).
 #
 #   ./build-local.sh              build every target
-#   ./build-local.sh left dongle  build only targets whose shield matches a word
+#   ./build-local.sh left dongle  build only targets whose name matches a word
+#   ./build-local.sh studio       build only the dongle with ZMK Studio
 #   ./build-local.sh --update     fetch the latest ZMK and modules, then build
 #
 # The first run installs everything into ~/zmk-workspace (set ZMK_WORKSPACE to
-# use another folder). Firmware ends up in ~/zmk-workspace/firmware.
+# use another folder). Firmware ends up in ~/zmk-workspace/firmware, along with a
+# commit_info.txt describing the most recent build. Every run also saves its files
+# as a new zip in ~/zmk-workspace/firmware/archive, so you can go back to it later.
+
+
+
+
+####### SETUP #######
+# Run These Commands:
+
+
+
+# brew install cmake ninja dtc
+# mkdir -p ~/zmk-workspace && cd ~/zmk-workspace
+
+# # Python tools
+# python3 -m venv venv
+# venv/bin/pip install west pyelftools pyyaml pykwalify packaging jsonschema protobuf grpcio-tools setuptools
+
+# # ARM compiler (Zephyr SDK 0.17.0, the version ZMK's Zephyr asks for)
+# base=https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v0.17.0
+# curl -fLO $base/zephyr-sdk-0.17.0_macos-aarch64_minimal.tar.xz
+# curl -fLO $base/toolchain_macos-aarch64_arm-zephyr-eabi.tar.xz
+# tar xf zephyr-sdk-0.17.0_macos-aarch64_minimal.tar.xz
+# tar xf toolchain_macos-aarch64_arm-zephyr-eabi.tar.xz -C zephyr-sdk-0.17.0
+
+# # ZMK, Zephyr and modules
+# cp -R ~/Code/levels-alpha-zmk/config .
+# venv/bin/west init -l config
+# venv/bin/west update --narrow -o=--depth=1
+
+
+
+
+####### BASH SETUP #######
+# Add to ~/.zshrc, then open a new terminal:
+
+
+# zmkbuild() (
+#   ws=~/zmk-workspace
+#   repo=~/Code/levels-alpha-zmk
+#   shield=$1
+#   board=${2:-nice_nano@2.0.0//zmk}
+#   export PATH=$ws/venv/bin:$PATH
+#   export ZEPHYR_BASE=$ws/zephyr
+#   export ZEPHYR_TOOLCHAIN_VARIANT=zephyr
+#   export ZEPHYR_SDK_INSTALL_DIR=$ws/zephyr-sdk-0.17.0
+#   cd $ws && mkdir -p firmware &&
+#   west build -p always -s zmk/app -d build/$shield -b $board -- \
+#     -DSHIELD=$shield \
+#     -DZMK_CONFIG=$repo/config \
+#     -DZMK_EXTRA_MODULES=$repo \
+#     -DZephyr_DIR=$ZEPHYR_BASE/share/zephyr-package/cmake &&
+#   cp build/$shield/zephyr/zmk.uf2 firmware/$shield.uf2 &&
+#   echo "Built $ws/firmware/$shield.uf2"
+# )
 
 set -euo pipefail
 
@@ -92,37 +148,89 @@ targets=$(python3 - "$REPO/build.yaml" <<'PY'
 import sys, yaml
 matrix = yaml.safe_load(open(sys.argv[1]))
 # GitHub's build ignores zmk-extra-modules too
-known = {"board", "shield", "zmk-extra-modules"}
+known = {"board", "shield", "snippet", "cmake-args", "artifact-name", "zmk-extra-modules"}
 extra = (set(matrix) - {"include"}) | {k for t in matrix["include"] for k in t if k not in known}
 if extra:
     sys.exit("build-local.sh does not support these build.yaml keys: " + ", ".join(sorted(extra)))
 for t in matrix["include"]:
-    print(t["board"], t["shield"], sep="\t")
+    print(t["board"], t["shield"], t.get("snippet", ""), t.get("cmake-args", ""), t.get("artifact-name", ""), sep="|")
 PY
 )
 
+# Read the commit details before building, in case the repo changes meanwhile
+repo_git() { git -C "$REPO" "$@"; }
+sha=$(repo_git rev-parse HEAD)
+changes=$(repo_git status --short)
+origin=$(repo_git remote get-url origin 2>/dev/null || echo unknown)
+commit_info=$(
+  echo "ZMK Firmware Build Information"
+  echo "============================="
+  echo "Commit SHA: $sha"
+  echo "Short SHA: ${sha:0:7}"
+  echo "Branch: $(repo_git rev-parse --abbrev-ref HEAD)"
+  repo_git log -1 --pretty=format:'Commit Message: %s%nCommit Author: %an <%ae>%nCommit Date: %ci%n'
+  echo "Build Date: $(date -u)"
+  echo "Repository: $(sed -E 's#^.*github\.com[:/]##; s#\.git$##' <<<"$origin")"
+  echo "Workflow Run: local build"
+)
+rm -f firmware/commit_info.txt # don't leave an outdated one if a build fails
+
 built=()
-while IFS=$'\t' read -r board shield; do
+names=""
+studio=""
+while IFS='|' read -r board shield snippet cmake_args artifact; do
+  # "levels_dongle dongle_screen" on xiao_ble//zmk -> levels_dongle-dongle_screen-xiao_ble
+  name=${artifact:-${shield// /-}-${board%%[@/]*}}
+
   if [ ${#filters[@]} -gt 0 ]; then
     match=false
     for word in "${filters[@]}"; do
-      [[ $shield == *"$word"* ]] && match=true
+      [[ "$shield $name" == *"$word"* ]] && match=true
     done
     $match || continue
   fi
 
-  # "levels_dongle dongle_screen" on xiao_ble//zmk -> levels_dongle-dongle_screen-xiao_ble
-  name=${shield// /-}-${board%%[@/]*}
   step "Building $name"
-  west build -p always -s zmk/app -d "build/$name" -b "$board" -- \
+  # $cmake_args is unquoted on purpose: it can hold several arguments
+  west build -p always -s zmk/app -d "build/$name" -b "$board" \
+    ${snippet:+-S "$snippet"} -- \
     "-DSHIELD=$shield" \
     "-DZMK_CONFIG=$REPO/config" \
     "-DZMK_EXTRA_MODULES=$REPO" \
-    "-DZephyr_DIR=$ZEPHYR_BASE/share/zephyr-package/cmake" </dev/null
+    "-DZephyr_DIR=$ZEPHYR_BASE/share/zephyr-package/cmake" \
+    $cmake_args </dev/null
   cp "build/$name/zephyr/zmk.uf2" "firmware/$name.uf2"
   built+=("$WS/firmware/$name.uf2")
+  names+="${names:+, }$name"
+  if [[ $cmake_args == *CONFIG_ZMK_STUDIO=y* ]]; then
+    studio+="${studio:+, }$name"
+  fi
 done <<<"$targets"
 
 [ ${#built[@]} -gt 0 ] || die "no target in build.yaml matches: ${filters[*]}"
+
+# 6. Commit info, like the one in the GitHub Actions firmware package
+{
+  echo "$commit_info"
+  echo
+  echo "Boards built: $names"
+  echo "Studio enabled on: ${studio:-none}"
+  echo
+  if [ -n "$changes" ]; then
+    echo "This firmware was built from commit $sha plus uncommitted changes:"
+    echo "$changes"
+  else
+    echo "This firmware was built from commit $sha"
+  fi
+} >firmware/commit_info.txt
+
+# 7. Keep a copy of this run's files, named by build time and commit, for example
+#    levels-20261228-155936-da4e43d.zip ("-modified" means uncommitted changes)
+zip_file=$WS/firmware/archive/levels-$(date +%Y%m%d-%H%M%S)-${sha:0:7}${changes:+-modified}.zip
+mkdir -p "$WS/firmware/archive"
+zip -qj "$zip_file" "${built[@]}" firmware/commit_info.txt
+
 step "Done"
-printf '%s\n' "${built[@]}"
+cat firmware/commit_info.txt
+echo
+printf '%s\n' "${built[@]}" "$WS/firmware/commit_info.txt" "$zip_file"

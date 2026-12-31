@@ -13,8 +13,20 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v6
       
+    - name: Download firmware artifacts
+      uses: actions/download-artifact@v7
+      with:
+        path: firmware-artifacts
+    
+    - name: List downloaded artifacts
+      run: find firmware-artifacts -type f -name "*.uf2" -o -name "*.hex"
+    
     - name: Create commit info file
       run: |
+        # List what was really built, so this never goes out of date
+        boards=$(find firmware-artifacts -type f \( -name "*.uf2" -o -name "*.hex" \) -exec basename {} \; | sed 's/\.[^.]*$//' | sort | paste -sd, - | sed 's/,/, /g')
+        studio=$(yq '[.include[] | select((.["cmake-args"] // "") | contains("CONFIG_ZMK_STUDIO=y")) | (.["artifact-name"] // .shield)] | join(", ")' build.yaml)
+        
         echo "ZMK Firmware Build Information" > commit_info.txt
         echo "=============================" >> commit_info.txt
         echo "Commit SHA: ${{ github.sha }}" >> commit_info.txt
@@ -30,19 +42,11 @@ jobs:
           echo "PR Number: ${{ github.event.number }}" >> commit_info.txt
         fi
         echo "" >> commit_info.txt
-        echo "Boards built: levels54_left, levels54_right" >> commit_info.txt
-        echo "Studio enabled on: levels54_left" >> commit_info.txt
+        echo "Boards built: $boards" >> commit_info.txt
+        echo "Studio enabled on: ${studio:-none}" >> commit_info.txt
         echo "" >> commit_info.txt
         echo "This firmware was built from commit ${{ github.sha }}" >> commit_info.txt
         cat commit_info.txt
-    
-    - name: Download firmware artifacts
-      uses: actions/download-artifact@v7
-      with:
-        path: firmware-artifacts
-    
-    - name: List downloaded artifacts
-      run: find firmware-artifacts -type f -name "*.uf2" -o -name "*.hex"
     
     - name: Create firmware package
       run: |
@@ -60,12 +64,11 @@ jobs:
         echo "===================" >> firmware-package/README.txt
         echo "" >> firmware-package/README.txt
         echo "This package contains:" >> firmware-package/README.txt
-        echo "- levels54_left.uf2 (with ZMK Studio support)" >> firmware-package/README.txt
-        echo "- levels54_right.uf2" >> firmware-package/README.txt
-        echo "- commit_info.txt (build details)" >> firmware-package/README.txt
+        find firmware-artifacts -type f \( -name "*.uf2" -o -name "*.hex" \) -exec basename {} \; | sort | sed 's/^/- /' >> firmware-package/README.txt
+        echo "- commit_info.txt (build details, including which files have ZMK Studio)" >> firmware-package/README.txt
         echo "- This README file" >> firmware-package/README.txt
         echo "" >> firmware-package/README.txt
-        echo "Flash the .uf2 files to your keyboard halves." >> firmware-package/README.txt
+        echo "Flash each .uf2 file to the matching keyboard half or dongle." >> firmware-package/README.txt
         
         # List contents
         echo "Package contents:"
@@ -74,5 +77,5 @@ jobs:
     - name: Upload complete firmware package
       uses: actions/upload-artifact@v6
       with:
-        name: levels54-firmware-package
+        name: levels-firmware-package
         path: firmware-package/

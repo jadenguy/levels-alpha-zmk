@@ -2,12 +2,10 @@ manifest:
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
+    - name: jadenguy
+      url-base: https://github.com/jadenguy
     - name: badjeff
       url-base: https://github.com/badjeff
-    - name: carrefinho
-      url-base: https://github.com/carrefinho
-    - name: janpfischer
-      url-base: https://github.com/janpfischer
   projects:
     - name: zmk
       remote: zmkfirmware
@@ -17,7 +15,10 @@ manifest:
       remote: badjeff
       revision: main
     - name: zmk-dongle-screen
-      remote: janpfischer
-      revision: upgrade-4.1
+      remote: jadenguy
+      revision: fix-mod-status-isr # upgrade-4.1 plus modifier widget crash fix
+    - name: zmk-scroll-snap
+      remote: jadenguy
+      revision: main
   self:
     path: config
