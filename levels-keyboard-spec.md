@@ -131,7 +131,7 @@ The physical layout in the firmware is a plain grid, which only affects how ZMK 
 | 5 | Symbols | Hold Backspace |
 | 6 | Function keys | Hold Delete |
 | 7 | Numpad | Hold position 36 or 47, or toggle with a combo |
-| 8 | Bluetooth and output | Hold position 12 |
+| 8 | Bluetooth and output | Hold position 12, 24 or 35 |
 
 The home row holds GUI, Alt, Ctrl and Shift from the outer finger inwards, mirrored on the right. The `hml` and `hmr` behaviours mostly require a key on the opposite half before a hold counts, which prevents accidental modifiers.
 
@@ -152,12 +152,14 @@ The home row holds GUI, Alt, Ctrl and Shift from the outer finger inwards, mirro
 
 | | Right ball | Left ball |
 |---|---|---|
-| Function | Pointer | Scroll, vertical and horizontal |
+| Function | Pointer | Scroll, snapped to vertical or horizontal |
 | Sensor resolution | 2400 CPI | 600 CPI |
 | Base scaling | 1/4 | 1/10 |
 | With layer 2 held | A further 1/4, so 1/16 overall | A further 1/4, so 1/40 overall |
 
 Layer overrides (`slowMouse` and `slowScroll`) run before the base `input-processors` list, and `process-next` then runs the base list too, so the two scales multiply. The left ball's movement only becomes wheel events at `zip_xy_to_scroll_mapper`, the last step. To change scroll speed before that step, use `zip_xy_scaler`. `zip_scroll_scaler` affects only wheel events, so it has no effect unless it comes after the mapper.
+
+Scroll snapping comes from the `zmk-scroll-snap` module. `zip_scroll_snap` must come before the scaler, because scaled-down movement is too small to have a useful direction. `SNAP_CARDINAL` never scrolls diagonally. The other modes, `SNAP_DROP`, `SNAP_DIAGONAL` and `SNAP_ROTATE`, are described in the module's README.
 
 ### Settings that are easy to get wrong
 
@@ -165,7 +167,7 @@ Layer overrides (`slowMouse` and `slowScroll`) run before the base `input-proces
 - **Sensor driver.** This uses the badjeff `zmk-pmw3610-driver` module, with `compatible = "pixart,pmw3610-alt"`. Zephyr's built-in `pixart,pmw3610` driver uses different property names, so do not mix the two.
 - **Split event queue.** Keys and both trackballs share one queue on the dongle, and events are dropped when it is full. It is raised from 5 to 32.
 - **Sleep.** The halves sleep after 15 minutes idle, ZMK's default timeout. The dongle never sleeps.
-- **Screen modifier widget.** It is disabled because the pinned module updates the display from interrupt context, which can crash the dongle. To use it, change `mod_status.c` so its timer callback submits a work item to `zmk_display_work_q()` and the label is updated from there, then set `CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=y`.
+- **Screen modifier widget.** The upstream `zmk-dongle-screen` module updates this widget from interrupt context, which can crash the dongle. `config/west.yml` uses a fork that fixes this. If you switch to a version without the fix, set `CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n` in `levels_dongle.conf`.
 - **Memory.** The dongle with display uses about 88% of its RAM, or 95% with ZMK Studio. Check the build's memory report before adding features.
 
 ## 6. Firmware files
@@ -241,8 +243,8 @@ manifest:
   remotes:
     - name: zmkfirmware
       url-base: https://github.com/zmkfirmware
-    - name: janpfischer
-      url-base: https://github.com/janpfischer
+    - name: jadenguy
+      url-base: https://github.com/jadenguy
     - name: badjeff
       url-base: https://github.com/badjeff
   projects:
@@ -254,8 +256,11 @@ manifest:
       remote: badjeff
       revision: 44b4a76b74d293a93cec4ccb7e04cb8d29c10f93 # main, 2026-04-16
     - name: zmk-dongle-screen
-      remote: janpfischer
-      revision: a8cec2626b8ea94e9a047eac1e53792980369c93 # branch upgrade-4.1
+      remote: jadenguy
+      revision: c1be0058074169b2dd130b8468268c873102a985 # branch fix-mod-status-isr, 2026-12-28
+    - name: zmk-scroll-snap
+      remote: jadenguy
+      revision: 8047ce6a658b57b63188ee47d4afd3161b81a598 # main, 2026-12-28
   self:
     path: config
 ~~~~
@@ -346,10 +351,6 @@ CONFIG_DONGLE_SCREEN_DEFAULT_BRIGHTNESS=80
 # Key and trackball events from both halves share this queue (default 5), and
 # events are dropped when it is full.
 CONFIG_ZMK_SPLIT_BLE_CENTRAL_POSITION_QUEUE_SIZE=32
-
-# The upstream modifier widget updates LVGL from interrupt context, which can
-# crash the dongle. Only enable it if you apply the fix described in the spec.
-CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
 ~~~~
 
 ### File: `boards/shields/levels/levels.dtsi`
@@ -359,6 +360,7 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
 #include <dt-bindings/zmk/input_transform.h>
 #include <physical_layouts.dtsi>
 #include <input/processors.dtsi>
+#include <input/processors/scroll_snap.dtsi>
 
 / {
   chosen {
@@ -479,7 +481,9 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
     compatible = "zmk,input-listener";
     status = "disabled";
     device = <&trackball_split2>;
-    input-processors = <&zip_xy_scaler 1 10>, <&zip_xy_to_scroll_mapper>;
+    // Snap to straight or diagonal scrolling. Must come before the scaler. Modes:
+    // SNAP_DROP, SNAP_DIAGONAL, SNAP_ROTATE, SNAP_CARDINAL (see the zmk-scroll-snap module).
+    input-processors = <&zip_scroll_snap SNAP_CARDINAL>, <&zip_xy_scaler 1 10>, <&zip_xy_to_scroll_mapper>;
 
     // Runs before the processors above, while events are still X/Y movement, so
     // it needs the XY scaler. Combined with the base 1/10 this gives 1/40.
@@ -771,42 +775,36 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 0>;
-            label = "BT_PROFILE1";
         };
 
         bt_profile2: bt_profile2 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 1>;
-            label = "BT_PROFILE2";
         };
 
         bt_profile3: bt_profile3 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 2>;
-            label = "BT_PROFILE3";
         };
 
         bt_profile4: bt_profile4 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 3>;
-            label = "BT_PROFILE4";
         };
 
         bt_profile5: bt_profile5 {
             compatible = "zmk,behavior-macro";
             #binding-cells = <0>;
             bindings = <&out OUT_BLE &bt BT_SEL 4>;
-            label = "BT_PROFILE5";
         };
     };
 
     behaviors {
         hml: hml {
             compatible = "zmk,behavior-hold-tap";
-            label = "HML";
             bindings = <&kp>, <&kp>;
 
             #binding-cells = <2>;
@@ -820,7 +818,6 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
 
         hmr: hmr {
             compatible = "zmk,behavior-hold-tap";
-            label = "HMR";
             bindings = <&kp>, <&kp>;
 
             #binding-cells = <2>;
@@ -841,7 +838,7 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
             bindings = <
 &none  &mkp MB4         &mkp RCLK        &mkp MCLK     &mkp LCLK          &mkp MB5     &mkp MB4         &mkp LCLK           &mkp MCLK     &mkp RCLK    &mkp MB5          &kp C_VOLUME_UP
 &mo 8  &kp Q            &kp W            &kp F         &kp P              &kp B        &kp J            &kp L               &kp U         &kp Y        &kp SQT           &kp C_VOL_DN
-&none  &hml LEFT_GUI A  &hml LEFT_ALT R  &hml LCTRL S  &hml LEFT_SHIFT T  &kp G        &kp M            &hmr RIGHT_SHIFT N  &hmr RCTRL E  &hmr RALT I  &hmr RIGHT_GUI O  &none
+&mo 8  &hml LEFT_GUI A  &hml LEFT_ALT R  &hml LCTRL S  &hml LEFT_SHIFT T  &kp G        &kp M            &hmr RIGHT_SHIFT N  &hmr RCTRL E  &hmr RALT I  &hmr RIGHT_GUI O  &mo 8
 &mo 7  &kp Z            &kp X            &kp C         &kp D              &kp V        &kp K            &kp H               &kp COMMA     &kp DOT      &kp SLASH         &mo 7
                                          &lt 3 ESCAPE  &lt 1 SPACE        &lt 2 TAB    &lt 5 BACKSPACE  &lt 4 ENTER         &lt 6 DELETE
             >;
@@ -856,17 +853,17 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
                                     &none      &none           &none    &kp BACKSPACE   &kp ENTER       &kp DELETE
             >;
 
-            label = "Navi";
+            display-name = "Navi";
         };
 
         mouse {
             display-name = "Mouse";
             bindings = <
-&trans  &trans          &trans          &trans        &trans           &trans  &trans          &trans          &trans        &trans           &trans  &trans
-&none   &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_UP  &mmv MOVE_RIGHT  &none   &none           &none           &none         &none            &none   &trans
-&none   &kp LGUI        &kp LALT        &kp LCTRL     &kp LSHFT        &none   &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_UP  &mmv MOVE_RIGHT  &none   &trans
-&trans  &msc SCRL_LEFT  &msc SCRL_DOWN  &msc SCRL_UP  &msc SCRL_RIGHT  &none   &msc SCRL_LEFT  &msc SCRL_DOWN  &msc SCRL_UP  &msc SCRL_RIGHT  &none   &trans
-                                        &none         &none            &none   &mkp RCLK       &mkp LCLK       &mkp MCLK
+&trans  &trans          &trans          &trans        &trans           &trans    &trans          &trans          &trans        &trans           &trans  &trans
+&none   &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_UP  &mmv MOVE_RIGHT  &none     &none           &none           &none         &none            &none   &trans
+&none   &kp LGUI        &kp LALT        &kp LCTRL     &kp LSHFT        &none     &mmv MOVE_LEFT  &mmv MOVE_DOWN  &mmv MOVE_UP  &mmv MOVE_RIGHT  &none   &trans
+&trans  &msc SCRL_LEFT  &msc SCRL_DOWN  &msc SCRL_UP  &msc SCRL_RIGHT  &none     &msc SCRL_LEFT  &msc SCRL_DOWN  &msc SCRL_UP  &msc SCRL_RIGHT  &none   &trans
+                                        &none         &none            &none     &mkp RCLK       &mkp LCLK       &mkp MCLK
             >;
         };
 
@@ -879,7 +876,7 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
                             &none      &none      &none    &kp C_AC_STOP   &kp C_PLAY         &none
             >;
 
-            label = "Media";
+            display-name = "Media";
         };
 
         num {
@@ -924,7 +921,7 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
                                         &none      &none  &none    &none           &kp N0   &kp DOT
             >;
 
-            label = "NumPad";
+            display-name = "NumPad";
         };
 
         bt {
@@ -936,7 +933,7 @@ CONFIG_DONGLE_SCREEN_MODIFIER_ACTIVE=n
                                       &none  &none  &none          &none        &none  &none
             >;
 
-            label = "Bluetooth";
+            display-name = "Bluetooth";
         };
     };
 };
